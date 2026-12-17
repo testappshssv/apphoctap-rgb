@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#040712" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Bảng Tuần Hoàn Hóa Học RGB — 118 Nguyên Tố</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=20261213d" />
+</head>
+<body>
+  <!-- Strict Mobile Portrait Gate: Require Landscape Rotation Before Use -->
+  <div id="rotateGate" class="rotate-gate" aria-live="polite">
+    <div class="rotate-gate-card">
+      <div class="rotate-phone-stage" aria-hidden="true">
+        <div class="orbit-ring-bg"></div>
+        <div class="phone-mockup">
+          <div class="phone-notch"></div>
+          <div class="phone-screen-preview">
+            <span>Pt</span>
+            <small>118 RGB</small>
+          </div>
+        </div>
+        <div class="rotate-arrow-hint">↻ 90°</div>
+      </div>
+
+      <div class="rotate-kicker">// GIAO THỨC HIỂN THỊ DI ĐỘNG</div>
+      <h2 class="rotate-title">Vui Lòng <span class="rgb-text">Xoay Ngang</span> Điện Thoại</h2>
+      <p class="rotate-desc">
+        Bảng Tuần Hoàn 18 cột và Cổng Phản Ứng Lượng Tử yêu cầu chế độ <b>Màn Hình Ngang (Landscape)</b> để hiển thị trọn vẹn và thao tác chính xác nhất.
+      </p>
+
+      <button type="button" id="forceLandscapeBtn" class="auth-submit-btn rotate-lock-btn">
+        <span>🔄 BẬT TOÀN MÀN HÌNH &amp; XOAY NGANG NGAY</span>
+      </button>
+
+      <div class="rotate-steps">
+        <span>1. Mở khóa xoay màn hình điện thoại</span>
+        <span>•</span>
+        <span>2. Quay ngang máy 90° để tự động mở khóa</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="bgWallpaper" class="bg-wallpaper" aria-hidden="true"></div>
+  <canvas id="bgCanvas" class="hidden" aria-hidden="true"></canvas>
+  <div id="bgVignette" class="bg-vignette" aria-hidden="true"></div>
+
+  <header class="top-bar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <span>Pt</span>
+      </div>
+      <div>
+        <h1>Bảng Tuần Hoàn Hóa Học <span class="rgb-text">RGB</span></h1>
+        <p class="subtitle">118 Nguyên tố • Mô phỏng quỹ đạo nguyên tử • Nhiệt độ động • So sánh &amp; Trắc nghiệm</p>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="searchInput" type="text" placeholder="Tìm tên, ký hiệu, số hiệu (vd: Fe, Sắt, 26)..." autocomplete="off" />
+        <button id="clearSearchBtn" class="icon-btn hidden" title="Xóa tìm kiếm" aria-label="Xóa tìm kiếm">✕</button>
+      </div>
+
+      <button id="eqModeBtn" class="action-pill" title="Lập &amp; cân bằng phương trình hóa học">
+        <span>⚗️</span> Phương trình
+      </button>
+      <button id="labModeBtn" class="action-pill" title="Ghép nguyên tố &amp; Phản ứng hóa học">
+        <span>🧪</span> Ghép chất
+      </button>
+      <button id="molarCalcBtn" class="action-pill" title="Tính khối lượng mol phân tử (M)">
+        <span>🧮</span> Tính M
+      </button>
+      <button id="trendsBtn" class="action-pill" title="Biểu đồ xu hướng tuần hoàn">
+        <span>📈</span> Xu hướng
+      </button>
+      <button id="compareModeBtn" class="action-pill" title="So sánh 2 nguyên tố">
+        <span>⚖️</span> So sánh <span id="compareCountBadge" class="badge hidden">0/2</span>
+      </button>
+      <button id="quizModeBtn" class="action-pill" title="Trắc nghiệm nhanh">
+        <span>⚡</span> Trắc nghiệm
+      </button>
+      <button id="bgBtn" class="action-pill" title="Đổi hình nền &amp; hiệu ứng">
+        <span>🖼️</span> Đổi nền
+      </button>
+      <button id="soundToggleBtn" class="action-pill" title="Bật/tắt hiệu ứng âm thanh">
+        <span>🔇</span>
+      </button>
+      <button id="userAuthBtn" class="action-pill auth-trigger-pill" title="Đăng nhập / Hồ sơ Nhà Giả Kim">
+        <span class="auth-el-chip" id="navAuthChip">79 Au</span>
+        <span id="navAuthLabel">Đăng nhập</span>
+      </button>
+    </div>
+  </header>
+
+  <section class="control-deck">
+    <div class="mode-tabs" role="tablist" aria-label="Chế độ hiển thị">
+      <button class="mode-tab active" data-mode="category">🎨 Phân loại RGB</button>
+      <button class="mode-tab" data-mode="temperature">🌡️ Trạng thái nhiệt độ</button>
+      <button class="mode-tab" data-mode="electronegativity">⚡ Độ âm điện</button>
+      <button class="mode-tab" data-mode="rgbwave">🌈 Sóng RGB</button>
+    </div>
+
+    <div class="temp-control" id="tempControl">
+      <div class="temp-label">
+        <span>Nhiệt độ:</span>
+        <strong id="tempDisplay">25 °C (Nhiệt độ thường)</strong>
+      </div>
+      <input id="tempSlider" type="range" min="0" max="6000" value="298" step="1" aria-label="Thanh trượt nhiệt độ Kelvin" />
+      <div class="temp-presets">
+        <button data-temp="298" class="active-preset">Nhiệt thường (25°C)</button>
+        <button data-temp="273">0 °C</button>
+        <button data-temp="1000">1000 K</button>
+        <button data-temp="3500">3500 K</button>
+      </div>
+    </div>
+
+    <div class="state-legend" id="stateLegend">
+      <span class="state-chip solid"><i></i> Rắn: <b id="countSolid">0</b></span>
+      <span class="state-chip liquid"><i></i> Lỏng: <b id="countLiquid">0</b></span>
+      <span class="state-chip gas"><i></i> Khí: <b id="countGas">0</b></span>
+      <span class="state-chip unknown"><i></i> Chưa rõ: <b id="countUnknown">0</b></span>
+    </div>
+  </section>
+
+  <section class="category-legend" id="categoryLegend" aria-label="Lọc theo nhóm nguyên tố"></section>
+
+  <main class="table-stage">
+    <div class="periodic-wrapper">
+      <div class="periodic-grid" id="periodicGrid" aria-label="Bảng tuần hoàn 118 nguyên tố"></div>
+    </div>
+  </main>
+
+  <!-- Floating Compare Tray -->
+  <div id="compareTray" class="compare-tray hidden">
+    <div class="compare-tray-info">
+      <strong>Chế độ so sánh:</strong>
+      <span id="compareSlot1" class="slot-pill empty">Chọn nguyên tố 1</span>
+      <span class="vs">vs</span>
+      <span id="compareSlot2" class="slot-pill empty">Chọn nguyên tố 2</span>
+    </div>
+    <div class="compare-tray-actions">
+      <button id="openCompareModalBtn" class="btn-rgb" disabled>Xem so sánh</button>
+      <button id="exitCompareBtn" class="btn-ghost">Thoát</button>
+    </div>
+  </div>
+
+  <!-- Element Detail Modal -->
+  <div id="elementModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card detail-modal">
+      <button id="closeDetailBtn" class="modal-close" aria-label="Đóng">✕</button>
+      <div class="modal-nav">
+        <button id="prevElementBtn" class="nav-arrow" title="Nguyên tố trước (←)">← Trước</button>
+        <span id="modalIndexBadge" class="index-badge">#1 / 118</span>
+        <button id="nextElementBtn" class="nav-arrow" title="Nguyên tố sau (→)">Sau →</button>
+      </div>
+
+      <div class="detail-layout">
+        <div class="detail-left">
+          <div class="hero-tile" id="modalHeroTile">
+            <div class="hero-top">
+              <span id="modalNumber" class="hero-num">1</span>
+              <span id="modalStateBadge" class="hero-state">Khí</span>
+            </div>
+            <div id="modalSymbol" class="hero-symbol">H</div>
+            <div id="modalTitle" class="hero-name">Hiđro</div>
+            <div id="modalEnName" class="hero-en">Hydrogen</div>
+            <div id="modalMass" class="hero-mass">1.008 u</div>
+          </div>
+
+          <div class="modal-quick-actions">
+            <button id="modalCompareBtn" class="mini-btn">⚖️ So sánh</button>
+            <button id="modalLabBtn" class="mini-btn">🧪 Ghép chất</button>
+            <button id="modalReactionBtn" class="mini-btn">⚗️ Tạo phản ứng</button>
+          </div>
+
+          <div class="bohr-card">
+            <div class="bohr-header">
+              <span>Mô phỏng nguyên tử Bohr</span>
+              <button id="toggleOrbitBtn" class="mini-btn">⏸ Tạm dừng</button>
+            </div>
+            <canvas id="bohrCanvas" width="280" height="280"></canvas>
+            <div id="shellsList" class="shells-list"></div>
+            <div id="shellHintText" class="shell-hint-text">Bấm vào từng lớp (K, L, M...) để làm nổi bật quỹ đạo</div>
+          </div>
+        </div>
+
+        <div class="detail-right">
+          <div class="cat-banner" id="modalCategoryBanner">Phi kim phản ứng</div>
+          <p id="modalSummary" class="element-summary"></p>
+
+          <div class="props-grid" id="modalPropsGrid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compare Modal -->
+  <div id="compareModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card compare-modal">
+      <button id="closeCompareModalBtn" class="modal-close" aria-label="Đóng">✕</button>
+      <h2>⚖️ So Sánh Nguyên Tố</h2>
+      <div id="compareContent" class="compare-content"></div>
+    </div>
+  </div>
+
+  <!-- Quiz Modal -->
+  <div id="quizModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card quiz-modal">
+      <button id="closeQuizBtn" class="modal-close" aria-label="Đóng">✕</button>
+      <div class="quiz-header">
+        <h2>⚡ Thử Thách Bảng Tuần Hoàn</h2>
+        <div class="quiz-stats">
+          <span>Điểm: <b id="quizScore">0</b></span>
+          <span>Chuỗi đúng: <b id="quizStreak">0</b> 🔥</span>
+        </div>
+      </div>
+      <div id="quizQuestionBox" class="quiz-question-box">
+        <p id="quizPrompt" class="quiz-prompt"></p>
+        <div id="quizHint" class="quiz-hint"></div>
+        <div id="quizOptions" class="quiz-options"></div>
+        <div id="quizFeedback" class="quiz-feedback"></div>
+      </div>
+      <div class="quiz-footer">
+        <button id="nextQuizBtn" class="btn-rgb hidden">Câu tiếp theo →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lab / Compound Mixer Modal -->
+  <div id="labModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card lab-modal">
+      <button id="closeLabBtn" class="modal-close" aria-label="Đóng">✕</button>
+      <h2>🧪 Phòng Thí Nghiệm Ghép Nguyên Tố (2 – 4 Nguyên Tố)</h2>
+      <p class="modal-sub">Chọn từ 2 đến 4 nguyên tố để phân tích liên kết hóa học, tạo hợp chất đa nguyên tố &amp; xem hiện tượng/ứng dụng.</p>
+      <div class="lab-selectors" id="labSelectorsRow">
+        <select id="labSelectA" class="rgb-select"></select>
+        <span class="lab-plus">+</span>
+        <select id="labSelectB" class="rgb-select"></select>
+        <span id="labPlusC" class="lab-plus hidden">+</span>
+        <select id="labSelectC" class="rgb-select hidden"></select>
+        <span id="labPlusD" class="lab-plus hidden">+</span>
+        <select id="labSelectD" class="rgb-select hidden"></select>
+      </div>
+      <div class="lab-toolbar">
+        <div class="lab-count-btns">
+          <button type="button" class="mini-btn active" data-labcount="2">2 nguyên tố</button>
+          <button type="button" class="mini-btn" data-labcount="3">3 nguyên tố</button>
+          <button type="button" class="mini-btn" data-labcount="4">4 nguyên tố</button>
+        </div>
+        <button id="labAnalyzeBtn" class="btn-rgb">Phân tích &amp; Ghép chất</button>
+      </div>
+      <div id="labResult" class="lab-result"></div>
+      <div class="lab-presets">
+        <div class="preset-title">Tổ hợp 2, 3, 4 nguyên tố tiêu biểu:</div>
+        <div id="labPresetChips" class="preset-chips"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Molar Mass Calculator Modal -->
+  <div id="molarModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card molar-modal">
+      <button id="closeMolarBtn" class="modal-close" aria-label="Đóng">✕</button>
+      <h2>🧮 Máy Tính Khối Lượng Mol (M)</h2>
+      <p class="modal-sub">Nhập công thức hóa học bất kỳ (hỗ trợ ngoặc đơn, vd: <code>H2SO4</code>, <code>Ca(OH)2</code>, <code>Fe2(SO4)3</code>, <code>C6H12O6</code>).</p>
+      <div class="molar-input-row">
+        <input id="formulaInput" type="text" class="rgb-input" placeholder="Nhập công thức (vd: H2SO4)..." value="H2SO4" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+        <button id="calcMolarBtn" class="btn-rgb">Tính M</button>
+      </div>
+      <div class="molar-quick-chips" id="molarQuickChips">
+        <button data-f="H2O">H₂O</button>
+        <button data-f="H2SO4">H₂SO₄</button>
+        <button data-f="NaCl">NaCl</button>
+        <button data-f="Ca(OH)2">Ca(OH)₂</button>
+        <button data-f="KMnO4">KMnO₄</button>
+        <button data-f="C6H12O6">C₆H₁₂O₆</button>
+        <button data-f="Fe2(SO4)3">Fe₂(SO₄)₃</button>
+      </div>
+      <div id="molarResult" class="molar-result"></div>
+    </div>
+  </div>
+
+  <!-- Periodic Trends Chart Modal -->
+  <div id="trendsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card trends-modal">
+      <button id="closeTrendsBtn" class="modal-close" aria-label="Đóng">✕</button>
+      <div class="trends-header">
+        <h2>📈 Biểu Đồ Xu Hướng Tuần Hoàn (Z = 1 → 118)</h2>
+        <div class="trends-tabs">
+          <button class="trend-tab active" data-metric="eneg">Độ âm điện</button>
+          <button class="trend-tab" data-metric="rad">Bán kính nguyên tử (pm)</button>
+          <button class="trend-tab" data-metric="ie">Năng lượng ion hóa 1 (kJ/mol)</button>
+          <button class="trend-tab" data-metric="mp">Nhiệt độ nóng chảy (K)</button>
+        </div>
+      </div>
+      <div class="trends-canvas-wrap">
+        <canvas id="trendsCanvas" width="840" height="340"></canvas>
+        <div id="trendsTooltip" class="trends-tooltip hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Background Picker Modal -->
+  <div id="bgModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card bg-modal">
+      <button id="closeBgBtn" class="modal-close" aria-label="Đóng">✕</button>
+      <h2>🖼️ Tùy Chỉnh Hình Nền</h2>
+      <p class="modal-sub">Chọn ảnh nền có sẵn hoặc tải ảnh/GIF từ máy bạn lên.</p>
+
+      <div class="bg-presets">
+        <button class="bg-preset-btn active" data-bg="cosmos">🌌 Tinh vân Vũ trụ (Mặc định)</button>
+        <button class="bg-preset-btn" data-bg="aurora">🌈 Cực quang RGB</button>
+        <button class="bg-preset-btn" data-bg="obsidian">🖤 Tối thuần (Siêu nhẹ)</button>
+      </div>
+
+      <div class="bg-upload-row">
+        <label class="btn-rgb" style="cursor:pointer; display:inline-block;">
+          📁 Tải ảnh / GIF từ máy
+          <input id="bgUploadInput" type="file" accept="image/*" class="hidden" />
+        </label>
+      </div>
+
+      <div class="bg-controls">
+        <label class="bg-slider-label">
+          <span>Độ tối phủ nền: <strong id="bgDimVal">45%</strong></span>
+          <input id="bgDimSlider" type="range" min="15" max="90" value="45" />
+        </label>
+        <label class="bg-check-label">
+          <input id="bgParticlesToggle" type="checkbox" />
+          <span>Bật hiệu ứng hạt lượng tử chuyển động (tốn thêm chút GPU)</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Equation Builder & Balancer Modal -->
+  <div id="eqModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card eq-modal">
+      <button id="closeEqBtn" class="modal-close" aria-label="Đóng">✕</button>
+      <h2>⚗️ Lập &amp; Cân Bằng Phương Trình Hóa Học</h2>
+      <p class="modal-sub">Nhập phương trình bất kỳ để cân bằng tự động, hoặc chọn chất tham gia để lập phương trình kèm chú thích trực quan.</p>
+
+      <div class="eq-tabs">
+        <button class="eq-tab active" data-eqtab="balance">⚖️ Cân bằng phương trình</button>
+        <button class="eq-tab" data-eqtab="build">✨ Lập phương trình từ chất tham gia</button>
+      </div>
+
+      <div id="eqBalancePane">
+        <div class="molar-input-row">
+          <input id="eqInput" type="text" class="rgb-input" placeholder="Nhập PT 2, 3, 4 chất (vd: FeCl2 + O2 + NaOH + H2O -> Fe(OH)3 + NaCl)" value="Fe + O2 -> Fe2O3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+          <button id="eqSolveBtn" class="btn-rgb">Cân bằng</button>
+        </div>
+        <div class="molar-quick-chips" id="eqSampleChips">
+          <button data-eq="Fe + O2 -> Fe2O3">2 chất: Fe + O₂</button>
+          <button data-eq="Cu + HNO3 -> Cu(NO3)2 + NO + H2O">2 chất: Cu + HNO₃</button>
+          <button data-eq="KMnO4 + FeSO4 + H2SO4 -> Fe2(SO4)3 + K2SO4 + MnSO4 + H2O">3 chất: KMnO₄ + FeSO₄ + H₂SO₄</button>
+          <button data-eq="Al + NaOH + H2O -> NaAlO2 + H2">3 chất: Al + NaOH + H₂O</button>
+          <button data-eq="FeCl2 + O2 + NaOH + H2O -> Fe(OH)3 + NaCl">4 chất: FeCl₂ + O₂ + NaOH + H₂O</button>
+          <button data-eq="NH3 + CO2 + H2O + NaCl -> NaHCO3 + NH4Cl">4 chất: Solvay (NaHCO₃)</button>
+        </div>
+        <div id="eqResult" class="eq-result"></div>
+      </div>
+
+      <div id="eqBuildPane" class="hidden">
+        <div class="molar-input-row">
+          <input id="eqBuildInput" type="text" class="rgb-input" placeholder="Nhập 2, 3 hoặc 4 chất tham gia (vd: Na + H2O, Al + NaOH + H2O, CaCl2 + NH3 + CO2 + H2O)..." value="Na + H2O" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+          <button id="eqBuildBtn" class="btn-rgb">Lập phương trình</button>
+        </div>
+        <div class="eq-filter-bar" id="eqCountFilterBar">
+          <span class="eq-filter-label">Lọc gợi ý theo số chất:</span>
+          <button type="button" class="mini-btn active" data-rcount="all">Tất cả</button>
+          <button type="button" class="mini-btn" data-rcount="2">2 chất</button>
+          <button type="button" class="mini-btn" data-rcount="3">3 chất</button>
+          <button type="button" class="mini-btn" data-rcount="4">4 chất</button>
+        </div>
+        <div id="eqBuildPresets" class="molar-quick-chips"></div>
+        <div id="eqBuildResult" class="eq-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chromatic Reactor Auth Portal (Bespoke Asymmetric Split UI) -->
+  <div id="authPortal" class="auth-portal hidden" role="dialog" aria-modal="true" aria-label="Cổng Định Danh Phòng Thí Nghiệm">
+    <div class="auth-ambient-mesh" aria-hidden="true">
+      <div class="mesh-ribbon ribbon-1"></div>
+      <div class="mesh-ribbon ribbon-2"></div>
+      <div class="mesh-ribbon ribbon-3"></div>
+    </div>
+
+    <div class="auth-topbar">
+      <div class="auth-sys-tag">
+        <span class="pulse-led"></span>
+        <span>TRẠM LƯỢNG TỬ HÓA HỌC // GIAO THỨC RGB-118</span>
+      </div>
+      <button id="authSkipBtn" type="button" class="auth-skip-btn">
+        Vào thẳng Bảng Tuần Hoàn (Khách) <span>→</span>
+      </button>
+    </div>
+
+    <div id="authStage" class="auth-stage">
+      <!-- Left / Sliding Chromatic Reactor Showcase & Element Identity Core -->
+      <aside class="auth-reactor-pane">
+        <div class="reactor-corner-tl" aria-hidden="true"></div>
+        <div class="reactor-corner-br" aria-hidden="true"></div>
+
+        <div class="reactor-hud-head">
+          <span class="hud-code" id="reactorSerial">CORE // Z-079</span>
+          <span class="hud-status" id="reactorModeBadge">CHẾ ĐỘ: MỞ KHÓA TRẠM</span>
+        </div>
+
+        <div class="reactor-visual-wrap">
+          <svg class="reactor-rings-svg" viewBox="0 0 260 260" aria-hidden="true">
+            <defs>
+              <linearGradient id="ringGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#00e5ff" />
+                <stop offset="50%" stop-color="#ff4fd8" />
+                <stop offset="100%" stop-color="#ffd43b" />
+              </linearGradient>
+              <linearGradient id="ringGrad2" x1="100%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#38e89e" />
+                <stop offset="50%" stop-color="#b35cff" />
+                <stop offset="100%" stop-color="#ff3b6b" />
+              </linearGradient>
+            </defs>
+            <circle class="r-track r-outer" cx="130" cy="130" r="116" stroke="url(#ringGrad1)" />
+            <polygon class="r-hex" points="130,24 222,77 222,183 130,236 38,183 38,77" stroke="url(#ringGrad2)" />
+            <circle class="r-track r-inner" cx="130" cy="130" r="76" stroke="url(#ringGrad2)" />
+          </svg>
+
+          <div class="reactor-core-badge" id="reactorCoreBadge">
+            <span class="core-z" id="coreZ">79</span>
+            <strong class="core-sym" id="coreSym">Au</strong>
+            <span class="core-name" id="coreName">Vàng Hoàng Kim</span>
+            <span class="core-ec" id="coreEc">[Xe] 4f¹⁴ 5d¹⁰ 6s¹</span>
+          </div>
+        </div>
+
+        <div class="identity-picker-block">
+          <div class="picker-title">CHỌN NGUYÊN TỐ BẢN MỆNH (ĐỔI HỆ MÀU TRẠM):</div>
+          <div class="identity-grid" id="authIdentityGrid">
+            <button type="button" class="id-el-btn active" data-z="79" data-sym="Au" data-title="Vàng Hoàng Kim" data-ec="[Xe] 4f¹⁴ 5d¹⁰ 6s¹" data-c1="#ffd43b" data-c2="#ff3b6b" data-c3="#00e5ff" style="--id-c:#ffd43b">
+              <small>79</small><b>Au</b><span>Vàng</span>
+            </button>
+            <button type="button" class="id-el-btn" data-z="83" data-sym="Bi" data-title="Bitmut Lăng Kính" data-ec="[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p³" data-c1="#ff4fd8" data-c2="#00e5ff" data-c3="#ffd43b" style="--id-c:#ff4fd8">
+              <small>83</small><b>Bi</b><span>Bitmut</span>
+            </button>
+            <button type="button" class="id-el-btn" data-z="54" data-sym="Xe" data-title="Xenon Điện Quang" data-ec="[Kr] 4d¹⁰ 5s² 5p⁶" data-c1="#00e5ff" data-c2="#b35cff" data-c3="#38e89e" style="--id-c:#00e5ff">
+              <small>54</small><b>Xe</b><span>Xenon</span>
+            </button>
+            <button type="button" class="id-el-btn" data-z="10" data-sym="Ne" data-title="Neon Hồng Hỏa" data-ec="[He] 2s² 2p⁶" data-c1="#ff3b6b" data-c2="#ff8c32" data-c3="#b35cff" style="--id-c:#ff3b6b">
+              <small>10</small><b>Ne</b><span>Neon</span>
+            </button>
+            <button type="button" class="id-el-btn" data-z="36" data-sym="Kr" data-title="Kripton Lục Bảo" data-ec="[Ar] 3d¹⁰ 4s² 4p⁶" data-c1="#38e89e" data-c2="#00e5ff" data-c3="#ffd43b" style="--id-c:#38e89e">
+              <small>36</small><b>Kr</b><span>Kripton</span>
+            </button>
+            <button type="button" class="id-el-btn" data-z="92" data-sym="U" data-title="Urani Lượng Tử" data-ec="[Rn] 5f³ 6d¹ 7s²" data-c1="#a3e635" data-c2="#38e89e" data-c3="#00e5ff" style="--id-c:#a3e635">
+              <small>92</small><b>U</b><span>Urani</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="reactor-switch-dock">
+          <div class="switch-caption" id="authSwitchCaption">Chưa có thẻ định danh trong hệ thống?</div>
+          <button type="button" id="authFlipModeBtn" class="auth-flip-btn">
+            <span>KHỞI TẠO ĐỊNH DANH MỚI (ĐĂNG KÝ)</span>
+            <i>⇄</i>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Right / Chamfered Multi-Spectrum Command Terminal -->
+      <section class="auth-terminal-pane">
+        <div class="terminal-spectrum-bar" aria-hidden="true"></div>
+
+        <!-- Logged-in Profile View (shown if opening portal while logged in) -->
+        <div id="authProfilePane" class="auth-form-block hidden">
+          <div class="term-kicker">// HỒ SƠ ĐANG HOẠT ĐỘNG</div>
+          <h2 class="term-heading">Thẻ Nhà Giả Kim <span class="rgb-text" id="profDisplayTitle">Alchemist</span></h2>
+          <div class="prof-holo-card" id="profHoloCard">
+            <div class="prof-el-stamp" id="profElStamp">
+              <small>79</small>
+              <strong>Au</strong>
+            </div>
+            <div class="prof-meta">
+              <div class="prof-name" id="profNameVal">—</div>
+              <div class="prof-email" id="profEmailVal">—</div>
+              <div class="prof-rank" id="profRankVal">Nguyên tố bản mệnh: Vàng Hoàng Kim</div>
+            </div>
+          </div>
+          <div class="prof-actions">
+            <button type="button" id="profContinueBtn" class="auth-submit-btn">
+              <span>TIẾP TỤC VÀO PHÒNG THÍ NGHIỆM</span>
+              <b>→</b>
+            </button>
+            <button type="button" id="profLogoutBtn" class="auth-demo-btn logout-tone">
+              ⏻ Đăng xuất / Đổi tài khoản khác
+            </button>
+          </div>
+        </div>
+
+        <!-- LOGIN TERMINAL -->
+        <form id="authLoginForm" class="auth-form-block" autocomplete="off">
+          <div class="term-header-row">
+            <div>
+              <div class="term-kicker">// CỔNG XÁC THỰC [01]</div>
+              <h2 class="term-heading">Mở Khóa <span class="rgb-text">Phòng Lab</span></h2>
+            </div>
+            <button type="button" id="authDemoLoginBtn" class="auth-demo-chip" title="Đăng nhập nhanh tài khoản mẫu">
+              ⚡ Nạp thẻ mẫu
+            </button>
+          </div>
+
+          <div class="chamfer-field" style="--f-accent: var(--auth-c1)">
+            <div class="field-tag"><span>01</span> ĐỊNH DANH / EMAIL</div>
+            <div class="field-inner">
+              <input id="loginIdentity" type="text" placeholder="Nhập biệt danh hoặc email (vd: haidang@lab.vn)..." required />
+            </div>
+          </div>
+
+          <div class="chamfer-field" style="--f-accent: var(--auth-c2)">
+            <div class="field-tag"><span>02</span> MÃ KHÓA PHÂN TỬ</div>
+            <div class="field-inner">
+              <input id="loginPassword" type="password" placeholder="Nhập mật khẩu mở trạm..." required />
+              <button type="button" class="pw-eye-btn" data-target="loginPassword" aria-label="Hiện/ẩn mật khẩu">👁</button>
+            </div>
+          </div>
+
+          <div id="loginFeedback" class="auth-feedback"></div>
+
+          <button type="submit" class="auth-submit-btn">
+            <span>KÍCH HOẠT LÕI &amp; ĐĂNG NHẬP</span>
+            <b>⚡</b>
+          </button>
+
+          <div class="term-telemetry-strip">
+            <div><small>GIAO THỨC</small><b>LIQUID-RGB</b></div>
+            <div><small>DỮ LIỆU</small><b>118 NGUYÊN TỐ</b></div>
+            <div><small>BẢO MẬT</small><b>LOCAL VAULT</b></div>
+          </div>
+        </form>
+
+        <!-- REGISTER TERMINAL -->
+        <form id="authRegisterForm" class="auth-form-block hidden" autocomplete="off">
+          <div class="term-header-row">
+            <div>
+              <div class="term-kicker">// KHỞI TẠO HỒ SƠ [02]</div>
+              <h2 class="term-heading">Đăng Ký <span class="rgb-text">Nhà Giả Kim</span></h2>
+            </div>
+            <span class="chosen-el-pill" id="regChosenElPill">Nguyên tố: 79 Au</span>
+          </div>
+
+          <div class="chamfer-grid-2">
+            <div class="chamfer-field" style="--f-accent: var(--auth-c1)">
+              <div class="field-tag"><span>01</span> BIỆT DANH</div>
+              <div class="field-inner">
+                <input id="regName" type="text" placeholder="Vd: Hải Đăng..." required />
+              </div>
+            </div>
+
+            <div class="chamfer-field" style="--f-accent: var(--auth-c3)">
+              <div class="field-tag"><span>02</span> EMAIL TRẠM</div>
+              <div class="field-inner">
+                <input id="regEmail" type="email" placeholder="haidang@alchemy.vn" required />
+              </div>
+            </div>
+          </div>
+
+          <div class="chamfer-grid-2">
+            <div class="chamfer-field" style="--f-accent: var(--auth-c2)">
+              <div class="field-tag"><span>03</span> MÃ KHÓA MỚI</div>
+              <div class="field-inner">
+                <input id="regPassword" type="password" placeholder="Tối thiểu 4 ký tự..." required />
+                <button type="button" class="pw-eye-btn" data-target="regPassword" aria-label="Hiện/ẩn mật khẩu">👁</button>
+              </div>
+            </div>
+
+            <div class="chamfer-field" style="--f-accent: #38e89e">
+              <div class="field-tag"><span>04</span> ĐỐI CHIẾU MÃ</div>
+              <div class="field-inner">
+                <input id="regConfirm" type="password" placeholder="Nhập lại mã khóa..." required />
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Chemical Bond Energy Gauge -->
+          <div class="bond-strength-box">
+            <div class="bond-strength-head">
+              <span>ĐỘ BỀN LIÊN KẾT MẬT MÃ:</span>
+              <strong id="bondEnergyLabel">Chưa nạp electron (0 kJ/mol)</strong>
+            </div>
+            <div class="bond-segments" id="bondSegments">
+              <span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+
+          <div id="regFeedback" class="auth-feedback"></div>
+
+          <button type="submit" class="auth-submit-btn register-tone">
+            <span>ĐÚC THẺ ĐỊNH DANH &amp; VÀO TRẠM</span>
+            <b>⚛️</b>
+          </button>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <script src="data/elements.js?v=20261213d"></script>
+  <script src="app.js?v=20261213d"></script>
+</body>
+</html>

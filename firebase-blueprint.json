@@ -1,0 +1,378 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile storing display name and system role (isolated per user).",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name shown in the cafe management header and bills."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "staff"],
+          "description": "System role for RBAC enforcement."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["displayName", "role", "createdAt", "updatedAt"]
+    },
+    "Shop": {
+      "title": "Shop",
+      "description": "Root cafe workspace document owning tables, menu categories, foods, bills, and staff records.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Coffee shop display name."
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Shop street address printed on bills."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Shop contact number printed on bills."
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the workspace owner."
+        },
+        "seeded": {
+          "type": "boolean",
+          "description": "Flag ensuring default sample menu and tables are seeded at most once."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "address", "phone", "ownerId", "seeded", "createdAt", "updatedAt"]
+    },
+    "FoodCategory": {
+      "title": "FoodCategory",
+      "description": "Menu category grouping drinks and snacks (maps to SQL table FoodCategory).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Category name (e.g., Cà phê, Trà trái cây)."
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Food": {
+      "title": "Food",
+      "description": "Beverage or food item on the cafe menu (maps to SQL table Food).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Item name."
+        },
+        "categoryId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Foreign key to FoodCategory document ID."
+        },
+        "price": {
+          "type": "number",
+          "description": "Unit price in VND (0 to 100,000,000)."
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "categoryId", "price", "ownerId", "createdAt", "updatedAt"]
+    },
+    "TableFood": {
+      "title": "TableFood",
+      "description": "Physical cafe table with availability state and active bill link (maps to SQL table TableFood).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Table label (e.g., Bàn 01)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Trống", "Có người"],
+          "description": "Current occupancy status."
+        },
+        "activeBillId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "ID of current unpaid Bill, or empty string when empty."
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "status", "activeBillId", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Bill": {
+      "title": "Bill",
+      "description": "Order invoice for a cafe table (maps to SQL table Bill).",
+      "type": "object",
+      "properties": {
+        "tableId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "tableName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "dateCheckIn": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "dateCheckOut": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "integer",
+          "enum": [0, 1],
+          "description": "0 = unpaid, 1 = paid (terminal state)."
+        },
+        "discount": {
+          "type": "integer",
+          "description": "Discount percentage (0 to 100)."
+        },
+        "totalPrice": {
+          "type": "number",
+          "description": "Subtotal before discount in VND."
+        },
+        "finalPrice": {
+          "type": "number",
+          "description": "Final payable total after discount in VND."
+        },
+        "staffName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "tableId",
+        "tableName",
+        "dateCheckIn",
+        "status",
+        "discount",
+        "totalPrice",
+        "finalPrice",
+        "staffName",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BillInfo": {
+      "title": "BillInfo",
+      "description": "Line item inside a cafe Bill (maps to SQL table BillInfo).",
+      "type": "object",
+      "properties": {
+        "billId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "foodId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "foodName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "price": {
+          "type": "number"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "totalPrice": {
+          "type": "number"
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "billId",
+        "foodId",
+        "foodName",
+        "price",
+        "count",
+        "totalPrice",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StaffAccount": {
+      "title": "StaffAccount",
+      "description": "Cafe shift staff directory entry managed in Admin panel (maps to SQL table Account without plaintext credentials).",
+      "type": "object",
+      "properties": {
+        "userName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_.\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "roleType": {
+          "type": "integer",
+          "enum": [0, 1],
+          "description": "0 = Nhân viên, 1 = Admin."
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userName", "displayName", "roleType", "active", "ownerId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles strictly isolated per user UID."
+    },
+    "/shops/{shopId}": {
+      "schema": { "$ref": "#/entities/Shop" },
+      "description": "Cafe workspace root document owned by the signed-in user."
+    },
+    "/shops/{shopId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/FoodCategory" },
+      "description": "Menu categories belonging to a shop."
+    },
+    "/shops/{shopId}/foods/{foodId}": {
+      "schema": { "$ref": "#/entities/Food" },
+      "description": "Menu drinks and food items belonging to a shop."
+    },
+    "/shops/{shopId}/tables/{tableId}": {
+      "schema": { "$ref": "#/entities/TableFood" },
+      "description": "Cafe tables and live occupancy status."
+    },
+    "/shops/{shopId}/bills/{billId}": {
+      "schema": { "$ref": "#/entities/Bill" },
+      "description": "Unpaid and paid table bills for POS and revenue reporting."
+    },
+    "/shops/{shopId}/bills/{billId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/BillInfo" },
+      "description": "Line items inside a specific bill."
+    },
+    "/shops/{shopId}/staffAccounts/{accountId}": {
+      "schema": { "$ref": "#/entities/StaffAccount" },
+      "description": "Staff accounts managed in the Admin panel."
+    }
+  }
+}

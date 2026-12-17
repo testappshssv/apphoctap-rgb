@@ -1,0 +1,8 @@
+{
+  "name": "Bảng Tuần Hoàn Hóa Học RGB",
+  "description": "Bảng tuần hoàn 118 nguyên tố hóa học tương tác với mô phỏng nguyên tử Bohr, nhiệt độ động, cân bằng & lập phương trình, ghép chất, tính khối lượng mol, biểu đồ xu hướng và trắc nghiệm.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

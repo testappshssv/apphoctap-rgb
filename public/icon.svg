@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050816" />
+      <stop offset="50%" stop-color="#0a1026" />
+      <stop offset="100%" stop-color="#040712" />
+    </linearGradient>
+    <radialGradient id="glowCyan" cx="25%" cy="22%" r="55%">
+      <stop offset="0%" stop-color="#00e5ff" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#00e5ff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowPink" cx="80%" cy="78%" r="55%">
+      <stop offset="0%" stop-color="#ff3b6b" stop-opacity="0.3" />
+      <stop offset="100%" stop-color="#ff3b6b" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="rgbStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff3b6b" />
+      <stop offset="35%" stop-color="#ffd43b" />
+      <stop offset="68%" stop-color="#38e89e" />
+      <stop offset="100%" stop-color="#00e5ff" />
+    </linearGradient>
+    <linearGradient id="rgbText" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="60%" stop-color="#d8f6ff" />
+      <stop offset="100%" stop-color="#00e5ff" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <rect width="512" height="512" rx="112" fill="url(#glowCyan)" />
+  <rect width="512" height="512" rx="112" fill="url(#glowPink)" />
+  <rect x="38" y="38" width="436" height="436" rx="84" fill="rgba(10,16,38,0.55)" stroke="url(#rgbStroke)" stroke-width="14" />
+  <circle cx="256" cy="256" r="168" fill="none" stroke="url(#rgbStroke)" stroke-width="4" stroke-opacity="0.35" stroke-dasharray="14 10" />
+  <circle cx="112" cy="176" r="12" fill="#00e5ff" />
+  <circle cx="404" cy="326" r="12" fill="#ff3b6b" />
+  <circle cx="352" cy="112" r="10" fill="#ffd43b" />
+  <text x="86" y="128" font-family="JetBrains Mono, monospace" font-size="40" font-weight="700" fill="#ffd43b">118</text>
+  <text x="256" y="302" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="206" font-weight="800" fill="url(#rgbText)" letter-spacing="-6">Pt</text>
+  <text x="256" y="388" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="36" font-weight="700" fill="#38e89e" letter-spacing="8">RGB</text>
+</svg>

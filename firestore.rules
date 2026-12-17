@@ -1,0 +1,465 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== PRIMITIVE HELPERS ====================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'maimai9999999990@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isShopOwner(shopId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/shops/$(shopId)) &&
+        get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid;
+    }
+
+    function isShopOwnerAfter(shopId) {
+      return isSignedIn() &&
+        existsAfter(/databases/$(database)/documents/shops/$(shopId)) &&
+        getAfter(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid;
+    }
+
+    // ==================== VALIDATION BLUEPRINTS ====================
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['displayName', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['displayName', 'role', 'createdAt', 'updatedAt']) &&
+        isValidString(data.displayName, 1, 80) &&
+        data.role in ['admin', 'staff'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidShop(data, shopId) {
+      return data.keys().hasAll(['name', 'address', 'phone', 'ownerId', 'seeded', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'address', 'phone', 'ownerId', 'seeded', 'createdAt', 'updatedAt']) &&
+        isValidString(data.name, 1, 100) &&
+        isValidString(data.address, 0, 200) &&
+        isValidString(data.phone, 0, 30) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == shopId &&
+        (data.ownerId == request.auth.uid || isAdmin()) &&
+        data.seeded is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidString(data.name, 1, 80) &&
+        isValidId(data.ownerId) &&
+        (data.ownerId == request.auth.uid || isAdmin()) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFood(data) {
+      return data.keys().hasAll(['name', 'categoryId', 'price', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'categoryId', 'price', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidString(data.name, 1, 100) &&
+        isValidId(data.categoryId) &&
+        data.price is number &&
+        data.price >= 0 &&
+        data.price <= 100000000 &&
+        isValidId(data.ownerId) &&
+        (data.ownerId == request.auth.uid || isAdmin()) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTable(data) {
+      return data.keys().hasAll(['name', 'status', 'activeBillId', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'status', 'activeBillId', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidString(data.name, 1, 60) &&
+        data.status in ['Trống', 'Có người'] &&
+        data.activeBillId is string &&
+        data.activeBillId.size() <= 128 &&
+        (data.activeBillId == '' || isValidId(data.activeBillId)) &&
+        isValidId(data.ownerId) &&
+        (data.ownerId == request.auth.uid || isAdmin()) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBill(data) {
+      return data.keys().hasAll(['tableId', 'tableName', 'dateCheckIn', 'status', 'discount', 'totalPrice', 'finalPrice', 'staffName', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['tableId', 'tableName', 'dateCheckIn', 'dateCheckOut', 'status', 'discount', 'totalPrice', 'finalPrice', 'staffName', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.tableId) &&
+        isValidString(data.tableName, 1, 60) &&
+        data.dateCheckIn is timestamp &&
+        (!('dateCheckOut' in data) || data.dateCheckOut == null || data.dateCheckOut is timestamp) &&
+        data.status in [0, 1] &&
+        data.discount is int &&
+        data.discount >= 0 &&
+        data.discount <= 100 &&
+        data.totalPrice is number &&
+        data.totalPrice >= 0 &&
+        data.totalPrice <= 1000000000 &&
+        data.finalPrice is number &&
+        data.finalPrice >= 0 &&
+        data.finalPrice <= 1000000000 &&
+        isValidString(data.staffName, 1, 80) &&
+        isValidId(data.ownerId) &&
+        (data.ownerId == request.auth.uid || isAdmin()) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBillItem(data, billId) {
+      return data.keys().hasAll(['billId', 'foodId', 'foodName', 'price', 'count', 'totalPrice', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['billId', 'foodId', 'foodName', 'price', 'count', 'totalPrice', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.billId) &&
+        data.billId == billId &&
+        isValidId(data.foodId) &&
+        isValidString(data.foodName, 1, 100) &&
+        data.price is number &&
+        data.price >= 0 &&
+        data.price <= 100000000 &&
+        data.count is int &&
+        data.count >= 1 &&
+        data.count <= 999 &&
+        data.totalPrice is number &&
+        data.totalPrice >= 0 &&
+        data.totalPrice <= 1000000000 &&
+        isValidId(data.ownerId) &&
+        (data.ownerId == request.auth.uid || isAdmin()) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStaffAccount(data) {
+      return data.keys().hasAll(['userName', 'displayName', 'roleType', 'active', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userName', 'displayName', 'roleType', 'active', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidString(data.userName, 2, 40) &&
+        data.userName.matches('^[a-zA-Z0-9_.\\-]+$') &&
+        isValidString(data.displayName, 1, 80) &&
+        data.roleType in [0, 1] &&
+        data.active is bool &&
+        isValidId(data.ownerId) &&
+        (data.ownerId == request.auth.uid || isAdmin()) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ==================== ADMINS REGISTRY ====================
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // ==================== PRIVATE USER PROFILES ====================
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isOwner(userId) || isAdmin()) &&
+        (incoming().role == 'staff' || isAdmin());
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Owner updates display name only
+          (isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])) ||
+          // Action: Admin updates profile or role
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // ==================== SHOPS & SUBCOLLECTIONS ====================
+
+    match /shops/{shopId} {
+      allow get: if isSignedIn() && isValidId(shopId) && (
+        isOwner(shopId) ||
+        (resource != null && existing().ownerId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(shopId) &&
+        isValidShop(incoming(), shopId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isOwner(shopId) || isAdmin());
+
+      allow update: if isVerified() &&
+        isValidId(shopId) &&
+        isValidShop(incoming(), shopId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Owner updates shop details or seeded sentinel
+          (isOwner(shopId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'address', 'phone', 'seeded', 'updatedAt'])) ||
+          // Action: Admin override
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'address', 'phone', 'seeded', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(shopId);
+
+      // -------------------- CATEGORIES --------------------
+      match /categories/{categoryId} {
+        allow get: if isSignedIn() && isValidId(shopId) && isValidId(categoryId) && (isShopOwner(shopId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(shopId) && ((resource.data.ownerId == request.auth.uid && isShopOwner(shopId)) || isAdmin());
+
+        allow create: if isVerified() &&
+          isValidId(shopId) &&
+          isValidId(categoryId) &&
+          isValidCategory(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isShopOwnerAfter(shopId) || isAdmin());
+
+        allow update: if isVerified() &&
+          isValidId(shopId) &&
+          isValidId(categoryId) &&
+          isValidCategory(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            // Action: Rename category
+            (isShopOwner(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])) ||
+            isAdmin()
+          );
+
+        allow delete: if isVerified() && isValidId(shopId) && isValidId(categoryId) && (isShopOwner(shopId) || isAdmin());
+      }
+
+      // -------------------- FOODS --------------------
+      match /foods/{foodId} {
+        allow get: if isSignedIn() && isValidId(shopId) && isValidId(foodId) && (isShopOwner(shopId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(shopId) && ((resource.data.ownerId == request.auth.uid && isShopOwner(shopId)) || isAdmin());
+
+        allow create: if isVerified() &&
+          isValidId(shopId) &&
+          isValidId(foodId) &&
+          isValidFood(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/shops/$(shopId)/categories/$(incoming().categoryId)) &&
+          (isShopOwnerAfter(shopId) || isAdmin());
+
+        allow update: if isVerified() &&
+          isValidId(shopId) &&
+          isValidId(foodId) &&
+          isValidFood(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/shops/$(shopId)/categories/$(incoming().categoryId)) && (
+            // Action: Edit food details
+            (isShopOwner(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'categoryId', 'price', 'updatedAt'])) ||
+            isAdmin()
+          );
+
+        allow delete: if isVerified() && isValidId(shopId) && isValidId(foodId) && (isShopOwner(shopId) || isAdmin());
+      }
+
+      // -------------------- TABLES --------------------
+      match /tables/{tableId} {
+        allow get: if isSignedIn() && isValidId(shopId) && isValidId(tableId) && (isShopOwner(shopId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(shopId) && ((resource.data.ownerId == request.auth.uid && isShopOwner(shopId)) || isAdmin());
+
+        allow create: if isVerified() &&
+          isValidId(shopId) &&
+          isValidId(tableId) &&
+          isValidTable(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isShopOwnerAfter(shopId) || isAdmin());
+
+        allow update: if isVerified() &&
+          isValidId(shopId) &&
+          isValidId(tableId) &&
+          isValidTable(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            // Action: Rename table
+            (isShopOwner(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])) ||
+            // Action: Open, close, or switch active bill on table
+            (isShopOwner(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'activeBillId', 'updatedAt'])) ||
+            isAdmin()
+          );
+
+        allow delete: if isVerified() && isValidId(shopId) && isValidId(tableId) && (isShopOwner(shopId) || isAdmin());
+      }
+
+      // -------------------- BILLS --------------------
+      match /bills/{billId} {
+        allow get: if isSignedIn() && isValidId(shopId) && isValidId(billId) && (isShopOwner(shopId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(shopId) && ((resource.data.ownerId == request.auth.uid && isShopOwner(shopId)) || isAdmin());
+
+        allow create: if isVerified() &&
+          isValidId(shopId) &&
+          isValidId(billId) &&
+          isValidBill(incoming()) &&
+          incoming().status == 0 &&
+          incoming().dateCheckIn == request.time &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/shops/$(shopId)/tables/$(incoming().tableId)) &&
+          (isShopOwnerAfter(shopId) || isAdmin());
+
+        allow update: if isVerified() &&
+          isValidId(shopId) &&
+          isValidId(billId) &&
+          isValidBill(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().dateCheckIn == existing().dateCheckIn &&
+          incoming().updatedAt == request.time && (
+            // Action: Update unpaid bill totals or discount
+            (isShopOwner(shopId) &&
+              existing().status == 0 &&
+              incoming().status == 0 &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['totalPrice', 'discount', 'finalPrice', 'updatedAt'])) ||
+            // Action: Switch or merge table on unpaid bill
+            (isShopOwner(shopId) &&
+              existing().status == 0 &&
+              incoming().status == 0 &&
+              existsAfter(/databases/$(database)/documents/shops/$(shopId)/tables/$(incoming().tableId)) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['tableId', 'tableName', 'totalPrice', 'finalPrice', 'updatedAt'])) ||
+            // Action: Checkout bill (transition 0 -> 1 terminal state)
+            (isShopOwner(shopId) &&
+              existing().status == 0 &&
+              incoming().status == 1 &&
+              incoming().dateCheckOut == request.time &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'discount', 'totalPrice', 'finalPrice', 'dateCheckOut', 'staffName', 'updatedAt'])) ||
+            // Action: Admin correction override
+            isAdmin()
+          );
+
+        allow delete: if isVerified() &&
+          isValidId(shopId) &&
+          isValidId(billId) && (
+            (isShopOwner(shopId) && existing().status == 0) ||
+            isAdmin()
+          );
+
+        // -------------------- BILL LINE ITEMS (BillInfo) --------------------
+        match /items/{itemId} {
+          allow get: if isSignedIn() && isValidId(shopId) && isValidId(billId) && isValidId(itemId) && (isShopOwner(shopId) || isAdmin());
+          allow list: if isSignedIn() && isValidId(shopId) && isValidId(billId) && ((resource.data.ownerId == request.auth.uid && isShopOwner(shopId)) || isAdmin());
+
+          allow create: if isVerified() &&
+            isValidId(shopId) &&
+            isValidId(billId) &&
+            isValidId(itemId) &&
+            isValidBillItem(incoming(), billId) &&
+            incoming().createdAt == request.time &&
+            incoming().updatedAt == request.time &&
+            existsAfter(/databases/$(database)/documents/shops/$(shopId)/bills/$(billId)) &&
+            getAfter(/databases/$(database)/documents/shops/$(shopId)/bills/$(billId)).data.status == 0 &&
+            existsAfter(/databases/$(database)/documents/shops/$(shopId)/foods/$(incoming().foodId)) &&
+            (isShopOwnerAfter(shopId) || isAdmin());
+
+          allow update: if isVerified() &&
+            isValidId(shopId) &&
+            isValidId(billId) &&
+            isValidId(itemId) &&
+            isValidBillItem(incoming(), billId) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().billId == existing().billId &&
+            incoming().foodId == existing().foodId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            get(/databases/$(database)/documents/shops/$(shopId)/bills/$(billId)).data.status == 0 && (
+              // Action: Adjust line item quantity and subtotal
+              (isShopOwner(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['count', 'totalPrice', 'updatedAt'])) ||
+              isAdmin()
+            );
+
+          allow delete: if isVerified() &&
+            isValidId(shopId) &&
+            isValidId(billId) &&
+            isValidId(itemId) && (
+              (isShopOwner(shopId) && get(/databases/$(database)/documents/shops/$(shopId)/bills/$(billId)).data.status == 0) ||
+              isAdmin()
+            );
+        }
+      }
+
+      // -------------------- STAFF ACCOUNTS --------------------
+      match /staffAccounts/{accountId} {
+        allow get: if isSignedIn() && isValidId(shopId) && isValidId(accountId) && (isShopOwner(shopId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(shopId) && ((resource.data.ownerId == request.auth.uid && isShopOwner(shopId)) || isAdmin());
+
+        allow create: if isVerified() &&
+          isValidId(shopId) &&
+          isValidId(accountId) &&
+          isValidStaffAccount(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isShopOwnerAfter(shopId) || isAdmin());
+
+        allow update: if isVerified() &&
+          isValidId(shopId) &&
+          isValidId(accountId) &&
+          isValidStaffAccount(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().userName == existing().userName &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            // Action: Update display name, roleType, or active status
+            (isShopOwner(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'roleType', 'active', 'updatedAt'])) ||
+            isAdmin()
+          );
+
+        allow delete: if isVerified() && isValidId(shopId) && isValidId(accountId) && (isShopOwner(shopId) || isAdmin());
+      }
+    }
+  }
+}
