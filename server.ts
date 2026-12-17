@@ -203,6 +203,120 @@ function sanitizeHttpsUrl(raw: string | undefined): string {
   }
 }
 
+interface OtaManifestPayload {
+  version: string;
+  bundleUrl: string;
+  checksum: string;
+  apkUrl: string;
+  notes: string;
+  updatedAt: string;
+}
+
+const DEFAULT_OTA_GITHUB_REPO = 'testappshssv/apphoctap-rgb';
+const GITHUB_REPO_SLUG_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const SHA256_HEX_RE = /^[a-f0-9]{64}$/i;
+const OTA_CACHE_TTL_MS = 60_000;
+
+let cachedGithubOta: { fetchedAt: number; repo: string; manifest: OtaManifestPayload | null } | null = null;
+
+function compareSemverStr(a: string, b: string): number {
+  const pa = a.replace(/^v/i, '').split('-')[0].split('.').map(n => Number.parseInt(n, 10) || 0);
+  const pb = b.replace(/^v/i, '').split('-')[0].split('.').map(n => Number.parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (diff !== 0) return diff > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+function getConfiguredOtaRepo(): string {
+  const envRepo = (process.env.OTA_GITHUB_REPO || '').trim();
+  if (!envRepo) return DEFAULT_OTA_GITHUB_REPO;
+  return GITHUB_REPO_SLUG_RE.test(envRepo) ? envRepo : '';
+}
+
+function sanitizeGithubReleaseBundleUrl(raw: unknown, repo: string): string {
+  if (typeof raw !== 'string') return '';
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== 'https:') return '';
+    if (parsed.hostname !== 'github.com') return '';
+    if (!parsed.pathname.startsWith(`/${repo}/releases/download/`)) return '';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
+async function fetchGithubLatestOtaManifest(): Promise<OtaManifestPayload | null> {
+  const repo = getConfiguredOtaRepo();
+  if (!repo) return null;
+
+  const now = Date.now();
+  if (cachedGithubOta && cachedGithubOta.repo === repo && now - cachedGithubOta.fetchedAt < OTA_CACHE_TTL_MS) {
+    return cachedGithubOta.manifest;
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    // Hardcoded https://github.com host + strictly validated owner/repo slug prevents SSRF
+    const url = `https://github.com/${repo}/releases/latest/download/update.json`;
+    const res = await fetch(url, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: { Accept: 'application/json', 'User-Agent': 'bangtuanhoanrgb-ota-sync' },
+    });
+    if (!res.ok) {
+      cachedGithubOta = { fetchedAt: now, repo, manifest: null };
+      return null;
+    }
+
+    const rawText = await res.text();
+    if (rawText.length > 16_384) {
+      cachedGithubOta = { fetchedAt: now, repo, manifest: null };
+      return null;
+    }
+
+    const parsed = JSON.parse(rawText) as Record<string, unknown>;
+    const version = typeof parsed.version === 'string' ? parsed.version.trim() : '';
+    const bundleUrl = sanitizeGithubReleaseBundleUrl(parsed.bundleUrl, repo);
+    const rawChecksum =
+      typeof parsed.checksum === 'string' ? parsed.checksum.trim().replace(/^sha256:/i, '') : '';
+    const checksum = SHA256_HEX_RE.test(rawChecksum) ? rawChecksum.toLowerCase() : '';
+
+    if (!SEMVER_RE.test(version) || !bundleUrl || !checksum) {
+      cachedGithubOta = { fetchedAt: now, repo, manifest: null };
+      return null;
+    }
+
+    const notes = typeof parsed.notes === 'string' ? parsed.notes.trim().slice(0, 300) : '';
+    const updatedAt =
+      typeof parsed.updatedAt === 'string' && parsed.updatedAt.trim()
+        ? parsed.updatedAt.trim().slice(0, 40)
+        : new Date().toISOString();
+
+    const manifest: OtaManifestPayload = {
+      version,
+      bundleUrl,
+      checksum,
+      apkUrl: sanitizeHttpsUrl(process.env.OTA_APK_URL),
+      notes,
+      updatedAt,
+    };
+    cachedGithubOta = { fetchedAt: now, repo, manifest };
+    return manifest;
+  } catch {
+    cachedGithubOta = { fetchedAt: now, repo, manifest: null };
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
@@ -229,18 +343,28 @@ async function startServer() {
     res.json({ ok: true, aiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()) });
   });
 
-  app.get('/api/app-update.json', (_req: Request, res: Response) => {
+  app.get('/api/app-update.json', async (_req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-cache');
-    const rawChecksum = (process.env.OTA_CHECKSUM || '').trim().replace(/^sha256:/i, '');
-    const checksum = /^[a-f0-9]{64}$/i.test(rawChecksum) ? rawChecksum.toLowerCase() : '';
-    res.json({
+
+    const rawEnvChecksum = (process.env.OTA_CHECKSUM || '').trim().replace(/^sha256:/i, '');
+    const envManifest: OtaManifestPayload = {
       version: (process.env.OTA_VERSION || '1.0.1').trim(),
       bundleUrl: sanitizeHttpsUrl(process.env.OTA_BUNDLE_URL),
-      checksum,
+      checksum: SHA256_HEX_RE.test(rawEnvChecksum) ? rawEnvChecksum.toLowerCase() : '',
       apkUrl: sanitizeHttpsUrl(process.env.OTA_APK_URL),
       notes: (process.env.OTA_NOTES || '').trim(),
       updatedAt: new Date().toISOString(),
-    });
+    };
+
+    const githubManifest = await fetchGithubLatestOtaManifest();
+    const envComplete = Boolean(envManifest.bundleUrl && envManifest.checksum && SEMVER_RE.test(envManifest.version));
+
+    if (githubManifest && (!envComplete || compareSemverStr(githubManifest.version, envManifest.version) >= 0)) {
+      res.json(githubManifest);
+      return;
+    }
+
+    res.json(envManifest);
   });
 
   app.post('/api/ai/tutor', async (req: Request, res: Response) => {

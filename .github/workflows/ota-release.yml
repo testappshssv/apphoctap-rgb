@@ -75,11 +75,11 @@ jobs:
           const releaseNotes = [
             `## Bản cập nhật OTA \`v${version}\``,
             '',
-            'Copy 3 giá trị sau dán vào **AI Studio → Settings → Secrets** rồi bấm **Publish**:',
+            '✅ **Server tự động đồng bộ bản cập nhật này từ GitHub Releases** (trong vòng ~1 phút) — không cần copy dán Secrets nữa!',
             '',
-            `- **\`OTA_VERSION\`**: \`${version}\``,
-            `- **\`OTA_BUNDLE_URL\`**: \`${bundleUrl}\``,
-            `- **\`OTA_CHECKSUM\`**: \`${checksum}\``,
+            `- **Phiên bản**: \`${version}\``,
+            `- **Gói cập nhật**: \`${bundleUrl}\``,
+            `- **SHA-256**: \`${checksum}\``,
             '',
           ].join('\n');
           fs.writeFileSync('release/RELEASE_NOTES.md', releaseNotes, 'utf8');
@@ -117,11 +117,11 @@ jobs:
           {
             echo "## ✅ Đóng gói OTA v${VERSION} thành công"
             echo ""
-            echo "Copy 3 giá trị này dán vào **AI Studio → Settings → Secrets** rồi bấm **Publish**:"
+            echo "Server sẽ **tự động lấy bản cập nhật này từ GitHub Releases** trong vòng ~1 phút — không cần copy dán Secrets!"
             echo ""
-            echo "| Tên biến Secret | Giá trị |"
+            echo "| Thông tin | Giá trị |"
             echo "| --- | --- |"
-            echo "| \`OTA_VERSION\` | \`${VERSION}\` |"
-            echo "| \`OTA_BUNDLE_URL\` | \`${BUNDLE_URL}\` |"
-            echo "| \`OTA_CHECKSUM\` | \`${CHECKSUM}\` |"
+            echo "| Phiên bản | \`${VERSION}\` |"
+            echo "| Link gói cập nhật | \`${BUNDLE_URL}\` |"
+            echo "| SHA-256 | \`${CHECKSUM}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
