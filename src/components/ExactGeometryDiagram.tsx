@@ -4,6 +4,8 @@ import {
   type ResolvedDiagram,
   type ResolvedPoint,
 } from '../utils/exactDiagramRenderer';
+import { saveDiagramImage, type RenderedPngResult } from '../utils/diagramExport';
+import { DiagramSaveModal } from './DiagramSaveModal';
 
 const VIEW_W = 680;
 const VIEW_H = 500;
@@ -442,7 +444,11 @@ export function ExactGeometryDiagram({
 }) {
   const [isZoomed, setIsZoomed] = useState(false);
   const [lightMode, setLightMode] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveToast, setSaveToast] = useState<string | null>(null);
+  const [exportModal, setExportModal] = useState<{ png: RenderedPngResult; message: string } | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  const lightboxCanvasRef = useRef<HTMLDivElement | null>(null);
 
   const scopeId = useMemo(
     () => `hd-geo-${idKey.replace(/[^a-zA-Z0-9_-]/g, '')}`,
@@ -453,22 +459,34 @@ export function ExactGeometryDiagram({
 
   if (!resolved) return null;
 
-  const handleDownloadSvg = () => {
-    const svgEl = canvasRef.current?.querySelector('svg');
-    if (!svgEl) return;
-    try {
-      const serialized = new XMLSerializer().serializeToString(svgEl);
-      const blob = new Blob([serialized], { type: 'image/svg+xml;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `hinh-ve-chuan-${Date.now()}.svg`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      // Ignore download failure on restricted environments
+  const showToast = (msg: string) => {
+    setSaveToast(msg);
+    setTimeout(() => {
+      setSaveToast(prev => (prev === msg ? null : prev));
+    }, 3200);
+  };
+
+  const handleSaveImage = async () => {
+    const svgEl =
+      (isZoomed ? lightboxCanvasRef.current?.querySelector('svg') : null) ??
+      canvasRef.current?.querySelector('svg');
+    if (!svgEl || isSaving) return;
+
+    setIsSaving(true);
+    const outcome = await saveDiagramImage(svgEl, {
+      backgroundColor: lightMode ? LIGHT_PALETTE.bg : DARK_PALETTE.bg,
+      title: resolved.title,
+      baseName: 'hinh-ve-hai-dang',
+    });
+    setIsSaving(false);
+
+    if (outcome.status === 'shared' || outcome.status === 'downloaded') {
+      showToast(`✓ ${outcome.message}`);
+    } else if (outcome.status === 'copied-preview' || outcome.status === 'preview') {
+      setIsZoomed(false);
+      setExportModal({ png: outcome.png, message: outcome.message });
+    } else if (outcome.status === 'error') {
+      showToast(`⚠ ${outcome.message}`);
     }
   };
 
@@ -497,13 +515,19 @@ export function ExactGeometryDiagram({
             <button
               type="button"
               className="ai-diagram-btn"
-              onClick={handleDownloadSvg}
-              title="Tải hình vẽ dạng SVG sắc nét"
+              onClick={handleSaveImage}
+              disabled={isSaving}
+              title="Lưu hoặc chia sẻ hình vẽ PNG sắc nét"
             >
-              ⬇ Lưu
+              {isSaving ? '⏳ Đang lưu...' : '⬇ Lưu ảnh'}
             </button>
           </div>
         </div>
+        {saveToast && (
+          <div className="ai-diagram-save-toast" role="status">
+            {saveToast}
+          </div>
+        )}
         <div ref={canvasRef} className="ai-diagram-canvas" onClick={() => setIsZoomed(true)}>
           <DiagramSvgView diagram={resolved} lightMode={lightMode} scopeId={scopeId} />
         </div>
@@ -530,8 +554,13 @@ export function ExactGeometryDiagram({
                 >
                   {lightMode ? '🌙 Nền tối' : '☀️ Nền sáng'}
                 </button>
-                <button type="button" className="ai-diagram-btn" onClick={handleDownloadSvg}>
-                  ⬇ Lưu hình
+                <button
+                  type="button"
+                  className="ai-diagram-btn"
+                  onClick={handleSaveImage}
+                  disabled={isSaving}
+                >
+                  {isSaving ? '⏳ Đang lưu...' : '⬇ Lưu ảnh'}
                 </button>
                 <button
                   type="button"
@@ -543,11 +572,25 @@ export function ExactGeometryDiagram({
                 </button>
               </div>
             </div>
-            <div className="ai-diagram-lightbox-canvas">
+            {saveToast && (
+              <div className="ai-diagram-save-toast" role="status">
+                {saveToast}
+              </div>
+            )}
+            <div ref={lightboxCanvasRef} className="ai-diagram-lightbox-canvas">
               <DiagramSvgView diagram={resolved} lightMode={lightMode} scopeId={`${scopeId}-z`} />
             </div>
           </div>
         </div>
+      )}
+
+      {exportModal && (
+        <DiagramSaveModal
+          png={exportModal.png}
+          title={resolved.title}
+          initialMessage={exportModal.message}
+          onClose={() => setExportModal(null)}
+        />
       )}
     </>
   );

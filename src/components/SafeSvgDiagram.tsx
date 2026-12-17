@@ -1,4 +1,6 @@
 import { createElement, useMemo, useRef, useState, type ReactNode } from 'react';
+import { saveDiagramImage, type RenderedPngResult } from '../utils/diagramExport';
+import { DiagramSaveModal } from './DiagramSaveModal';
 
 const ALLOWED_TAGS = new Set([
   'svg',
@@ -197,6 +199,9 @@ function parseSafeSvg(svgSource: string, scopePrefix: string): ReactNode | null 
 
 export function SafeSvgDiagram({ svgCode, idKey }: { svgCode: string; idKey: string }) {
   const [isZoomed, setIsZoomed] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveToast, setSaveToast] = useState<string | null>(null);
+  const [exportModal, setExportModal] = useState<{ png: RenderedPngResult; message: string } | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
 
   const scopePrefix = useMemo(
@@ -213,22 +218,32 @@ export function SafeSvgDiagram({ svgCode, idKey }: { svgCode: string; idKey: str
     return null;
   }
 
-  const handleDownloadSvg = () => {
+  const showToast = (msg: string) => {
+    setSaveToast(msg);
+    setTimeout(() => {
+      setSaveToast(prev => (prev === msg ? null : prev));
+    }, 3200);
+  };
+
+  const handleSaveImage = async () => {
     const svgEl = canvasRef.current?.querySelector('svg');
-    if (!svgEl) return;
-    try {
-      const serialized = new XMLSerializer().serializeToString(svgEl);
-      const blob = new Blob([serialized], { type: 'image/svg+xml;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `hinh-ve-hai-dang-${Date.now()}.svg`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      // Ignore download failure on restricted environments
+    if (!svgEl || isSaving) return;
+
+    setIsSaving(true);
+    const outcome = await saveDiagramImage(svgEl, {
+      backgroundColor: '#0b132b',
+      title: 'Hình vẽ minh họa — Hải Đăng',
+      baseName: 'hinh-ve-hai-dang',
+    });
+    setIsSaving(false);
+
+    if (outcome.status === 'shared' || outcome.status === 'downloaded') {
+      showToast(`✓ ${outcome.message}`);
+    } else if (outcome.status === 'copied-preview' || outcome.status === 'preview') {
+      setIsZoomed(false);
+      setExportModal({ png: outcome.png, message: outcome.message });
+    } else if (outcome.status === 'error') {
+      showToast(`⚠ ${outcome.message}`);
     }
   };
 
@@ -249,13 +264,19 @@ export function SafeSvgDiagram({ svgCode, idKey }: { svgCode: string; idKey: str
             <button
               type="button"
               className="ai-diagram-btn"
-              onClick={handleDownloadSvg}
-              title="Tải hình vẽ dạng SVG sắc nét"
+              onClick={handleSaveImage}
+              disabled={isSaving}
+              title="Lưu hoặc chia sẻ hình vẽ PNG sắc nét"
             >
-              ⬇ Lưu hình
+              {isSaving ? '⏳ Đang lưu...' : '⬇ Lưu ảnh'}
             </button>
           </div>
         </div>
+        {saveToast && (
+          <div className="ai-diagram-save-toast" role="status">
+            {saveToast}
+          </div>
+        )}
         <div ref={canvasRef} className="ai-diagram-canvas" onClick={() => setIsZoomed(true)}>
           {safeSvgElement}
         </div>
@@ -278,9 +299,10 @@ export function SafeSvgDiagram({ svgCode, idKey }: { svgCode: string; idKey: str
                 <button
                   type="button"
                   className="ai-diagram-btn"
-                  onClick={handleDownloadSvg}
+                  onClick={handleSaveImage}
+                  disabled={isSaving}
                 >
-                  ⬇ Lưu hình
+                  {isSaving ? '⏳ Đang lưu...' : '⬇ Lưu ảnh'}
                 </button>
                 <button
                   type="button"
@@ -292,9 +314,23 @@ export function SafeSvgDiagram({ svgCode, idKey }: { svgCode: string; idKey: str
                 </button>
               </div>
             </div>
+            {saveToast && (
+              <div className="ai-diagram-save-toast" role="status">
+                {saveToast}
+              </div>
+            )}
             <div className="ai-diagram-lightbox-canvas">{safeSvgElement}</div>
           </div>
         </div>
+      )}
+
+      {exportModal && (
+        <DiagramSaveModal
+          png={exportModal.png}
+          title="Hình vẽ minh họa"
+          initialMessage={exportModal.message}
+          onClose={() => setExportModal(null)}
+        />
       )}
     </>
   );
