@@ -1,0 +1,127 @@
+name: Build & Publish OTA Release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'package.json'
+      - 'index.html'
+      - 'vite.config.ts'
+      - 'src/**'
+      - 'public/**'
+      - 'scripts/build-ota-zip.mjs'
+      - '.github/workflows/ota-release.yml'
+  workflow_dispatch:
+    inputs:
+      ota_notes:
+        description: 'Ghi chú cập nhật hiển thị trên app (tùy chọn)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ota-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-ota:
+    name: Đóng gói OTA bundle & tạo Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài đặt Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Cài đặt thư viện
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Đóng gói OTA bundle (.zip + SHA-256)
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://bangtuanhoanrgb.ai.studio' }}
+          OTA_NOTES: ${{ github.event.inputs.ota_notes || 'Cập nhật giao diện, bài học và cải thiện độ chính xác AI Hải Đăng.' }}
+        run: npm run ota:zip
+
+      - name: Trích xuất phiên bản, SHA-256 & tạo ghi chú Release
+        id: meta
+        env:
+          REPO_FULL: ${{ github.repository }}
+        run: |
+          node --input-type=module - <<'EOF'
+          import fs from 'node:fs';
+
+          const manifest = JSON.parse(fs.readFileSync('release/update.json', 'utf8'));
+          const version = String(manifest.version || '').trim();
+          const checksum = String(manifest.checksum || '').trim();
+          const zipName = `bundle-v${version}.zip`;
+          const repo = process.env.REPO_FULL;
+          const bundleUrl = `https://github.com/${repo}/releases/download/v${version}/${zipName}`;
+
+          manifest.bundleUrl = bundleUrl;
+          fs.writeFileSync('release/update.json', JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+
+          const releaseNotes = [
+            `## Bản cập nhật OTA \`v${version}\``,
+            '',
+            'Copy 3 giá trị sau dán vào **AI Studio → Settings → Secrets** rồi bấm **Publish**:',
+            '',
+            `- **\`OTA_VERSION\`**: \`${version}\``,
+            `- **\`OTA_BUNDLE_URL\`**: \`${bundleUrl}\``,
+            `- **\`OTA_CHECKSUM\`**: \`${checksum}\``,
+            '',
+          ].join('\n');
+          fs.writeFileSync('release/RELEASE_NOTES.md', releaseNotes, 'utf8');
+
+          const out = process.env.GITHUB_OUTPUT;
+          fs.appendFileSync(out, `version=${version}\n`);
+          fs.appendFileSync(out, `tag=v${version}\n`);
+          fs.appendFileSync(out, `zip_name=${zipName}\n`);
+          fs.appendFileSync(out, `zip_path=release/${zipName}\n`);
+          fs.appendFileSync(out, `checksum=${checksum}\n`);
+          fs.appendFileSync(out, `bundle_url=${bundleUrl}\n`);
+          EOF
+
+      - name: Tạo hoặc cập nhật GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          ZIP_PATH: ${{ steps.meta.outputs.zip_path }}
+        run: |
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${ZIP_PATH}" release/update.json --clobber
+            gh release edit "${TAG}" --title "${TAG}" --notes-file release/RELEASE_NOTES.md
+          else
+            gh release create "${TAG}" "${ZIP_PATH}" release/update.json \
+              --title "${TAG}" \
+              --notes-file release/RELEASE_NOTES.md
+          fi
+
+      - name: Ghi tóm tắt vào GitHub Actions Summary
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          BUNDLE_URL: ${{ steps.meta.outputs.bundle_url }}
+          CHECKSUM: ${{ steps.meta.outputs.checksum }}
+        run: |
+          {
+            echo "## ✅ Đóng gói OTA v${VERSION} thành công"
+            echo ""
+            echo "Copy 3 giá trị này dán vào **AI Studio → Settings → Secrets** rồi bấm **Publish**:"
+            echo ""
+            echo "| Tên biến Secret | Giá trị |"
+            echo "| --- | --- |"
+            echo "| \`OTA_VERSION\` | \`${VERSION}\` |"
+            echo "| \`OTA_BUNDLE_URL\` | \`${BUNDLE_URL}\` |"
+            echo "| \`OTA_CHECKSUM\` | \`${CHECKSUM}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
